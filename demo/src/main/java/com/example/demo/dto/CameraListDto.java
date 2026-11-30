@@ -1,4 +1,5 @@
 package com.example.demo.dto;
 
-public class CameraListDto {
-}
+import java.util.List;
+
+public record CameraListDto(List<CameraItemDto> cameras) {}

@@ -2,10 +2,19 @@ package com.example.demo.service;
 
 import com.example.demo.client.CameraClient;
 import com.example.demo.dto.CameraInfoDto;
+import com.example.demo.dto.CameraItemDto;
+import com.example.demo.dto.CameraListDto;
 import com.example.demo.dto.SnapshotDto;
+import com.example.demo.entity.CameraEntity;
+import com.example.demo.repository.CameraRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
 
 @Slf4j
 @Service
@@ -13,6 +22,7 @@ import org.springframework.stereotype.Service;
 public class CameraService {
 
     private final CameraClient cameraClient;
+    private final CameraRepository cameraRepository;
 
     public CameraInfoDto getCameraInfo() {
         log.info("Getting camera info");
@@ -26,5 +36,51 @@ public class CameraService {
         SnapshotDto response = cameraClient.captureSnapshot();
         log.info("Snapshot received");
         return response;
+    }
+
+    @Transactional
+    public List<CameraEntity> importCameras() {
+        CameraListDto response = cameraClient.getCameras();
+        if (response == null || response.cameras() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Invalid camera list response");
+        }
+        List<CameraEntity> entities = response.cameras().stream()
+                .map(this::toEntity)
+                .toList();
+        log.info("Importing {} cameras", entities.size());
+        return cameraRepository.saveAll(entities);
+    }
+
+    private CameraEntity toEntity(CameraItemDto dto) {
+        if (dto == null || dto.id() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "Camera ID is missing");
+        }
+        CameraEntity entity = new CameraEntity();
+        entity.setId(dto.id());
+        entity.setName(dto.name());
+        entity.setDeviceType(dto.deviceType());
+        entity.setStatus(dto.status());
+        if (dto.location() != null) {
+            entity.setRoom(dto.location().room());
+            entity.setFloor(dto.location().floor());
+        }
+        return entity;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CameraEntity> getSavedCameras() {
+        return cameraRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public CameraEntity getSavedCamera(Long id) {
+        return cameraRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Camera not found"));
+    }
+
+    @Transactional
+    public void deleteSavedCamera(Long id) {
+        cameraRepository.delete(getSavedCamera(id));
+        log.info("Deleted camera {}", id);
     }
 }

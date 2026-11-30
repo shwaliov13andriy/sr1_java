@@ -1,4 +1,11 @@
 package com.example.demo.dto;
 
-public class CameraItemDto {
-}
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+public record CameraItemDto(
+        Long id,
+        String name,
+        @JsonProperty("device_type") String deviceType,
+        String status,
+        CameraInfoDto.Location location
+) {}
